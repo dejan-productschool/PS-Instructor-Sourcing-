@@ -1,0 +1,3 @@
+.DS_Store
+*.canvas.status.json
+__pycache__/

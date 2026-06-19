@@ -53,6 +53,39 @@ for o in objs(c_txt):
     CANDS.append(dict(n=gs(o,"n"), co=gs(o,"co"), role=gs(o,"role"),
                       url=gs(o,"url"), on=gs(o,"on"), sen=gi(o,"sen")))
 
+# ---- Existing instructors to EXCLUDE from the outreach pool ----
+# Sourced from the current B2C "Backup Only" roster + the approved-enterprise list.
+# Match on normalized name OR LinkedIn slug so the guardrail holds as the pool grows.
+EXISTING = [
+    ("Anastasiia Zholobova", "anastasia-zholobova"),
+    ("Bruno Pais", "bpais88"),
+    ("Emily Jipson", "emilyjipson"),
+    ("Ewa Jaskiewicz", "ewa-jaskiewicz"),
+    ("Ganesh Baskaran", "ganeshbaskaran"),
+    ("Heidi Gibson", "heidigibson"),
+    ("Itai Ram", "itairam"),
+    ("Jaqueline Kosilek", "jaquelinekosilekpaiva"),
+    ("Jeff Kreutz", "jeffkreutz"),
+    ("Lainie Bradley", "lainiebradley"),
+    ("Matthew O'Shea", "matthew-o-shea-2835a282"),
+    ("Nidhi Wadmark", "nidhiwadmark"),
+    ("Nir Sheep", "nir-sheep"),
+    ("Navita Dyal", "dyaln"),
+    ("Ruhaab Markas", "ruhaab"),
+    ("Simone Paul Tamussin", "simonepaultamussin"),
+    ("Sofia Jukelson", "sofia-jukelson-05946214"),
+    ("Venkat Narayan", "venarayan"),
+]
+def _norm(s):
+    return re.sub(r"[^a-z]", "", (s or "").lower())
+def _slug(url):
+    m = re.search(r"/in/([^/?#]+)", url or "")
+    return m.group(1).lower().rstrip("/") if m else ""
+EXIST_NAMES = {_norm(n) for n, _ in EXISTING}
+EXIST_SLUGS = {s.lower() for _, s in EXISTING if s}
+EXCLUDED = [c for c in CANDS if _norm(c["n"]) in EXIST_NAMES or _slug(c["url"]) in EXIST_SLUGS]
+CANDS = [c for c in CANDS if c not in EXCLUDED]
+
 AW = {
   "Google / Alphabet":5,"Meta":5,"Amazon":5,"Apple":5,"Netflix":5,"Uber":5,"Airbnb":5,
   "Spotify":5,"Booking.com":5,"Microsoft":4,"Canva":4,"Miro":4,"Slack / Salesforce":4,
@@ -79,9 +112,12 @@ for c in CANDS:
 CANDS.sort(key=lambda c:(-c["pri"], -c["sen"]))
 
 data = dict(US=US, EU=EU, CANDS=CANDS,
+            existing=sorted(n for n, _ in EXISTING),
+            excluded=sorted(c["n"] for c in EXCLUDED),
             stats=dict(us=len(US), eu=len(EU), cands=len(CANDS),
                        alist=sum(1 for c in CANDS if c["ptier"]=="A-list"),
-                       cos=len(set(c["co"] for c in CANDS))))
+                       cos=len(set(c["co"] for c in CANDS)),
+                       existing=len(EXISTING), excluded=len(EXCLUDED)))
 
 HTML = r"""<!DOCTYPE html>
 <html lang="en"><head>
@@ -226,7 +262,8 @@ footer{padding:30px 0;color:var(--mut);font-size:12.5px}
 <section id="candidates"><div class="wrap">
 <div class="eyebrow">05 — Named candidates</div>
 <h2>Instructor candidates from the network</h2>
-<p class="lead">Product-role people in Dejan's LinkedIn connections at strategic companies, prioritized by seniority &times; brand admiration. Click a name to open their profile. Titles are as-of the Jun 2026 export — verify current role before outreach.</p>
+<p class="lead">Product-role people in Dejan's LinkedIn connections at strategic companies, prioritized by seniority &times; brand admiration — with anyone already on the current Product School roster removed, so this is a net-new outreach list. Click a name to open their profile. Titles are as-of the Jun 2026 export — verify current role before outreach.</p>
+<div class="note green" id="excl-note"></div>
 <div class="kpis" id="c-kpis"></div>
 <h3 style="margin:18px 0 8px;font-size:16px">A-list — start here</h3>
 <table id="alist-tbl"><thead><tr><th>Name</th><th>Company</th><th>Role (as of export)</th><th>Level</th><th>Focus</th></tr></thead><tbody></tbody></table>
@@ -303,6 +340,15 @@ DATA.EU.forEach((c,i)=>{const tr=el('tr');
  <td class="num">${awSpan(c.awareness)}</td><td class="num"><b>${c.score}</b></td><td>${tierBadge(c.tier)}</td>
  <td><span class="badge ${c.onList?'T1':'T2'}">${c.onList?'on list':'add'}</span></td>`;
  eb.appendChild(tr);});
+
+// exclusion note — existing instructors filtered out of the outreach pool
+(function(){const n=document.getElementById('excl-note');
+ const removed=DATA.excluded||[]; const existing=DATA.existing||[];
+ n.innerHTML='<b>Existing instructors excluded ('+existing.length+' on the current roster):</b> '
+  + (removed.length
+     ? removed.length+' overlapped your network and were removed — '+removed.join(', ')+'.'
+     : 'none overlapped this network shortlist, so every candidate below is net-new.')
+  + ' <span style="color:var(--mut)">Filtered roster: '+existing.join(' · ')+'</span>';})();
 
 // candidates kpis
 kpis('c-kpis',[[DATA.CANDS.length,'Candidates'],[DATA.stats.alist,'A-list'],[DATA.CANDS.filter(c=>c.ptier=='Strong').length,'Strong'],[DATA.stats.cos,'Companies'],[DATA.CANDS.filter(c=>c.ai).length,'AI-focused']]);
